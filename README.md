@@ -56,6 +56,7 @@ says so: `✻ Thinking… (12s · ↓ 340 tokens · esc to interrupt)`.
 | `/activity` (F4) | the audit log as a table: everything CORE ran, asked about or refused, with a filter box and the full details of the highlighted row |
 | `/settings` (F5) | the model, thinking, light/dark and the accent colour, saved to `config.toml` with its comments kept |
 | `/model` | /settings with the model list open |
+| `/due` | what's due on Canvas in the next week (connects Canvas the first time) |
 | `/talk`, `/signs` | push-to-talk, gesture mode |
 | `/help`, `/quit` | |
 
@@ -165,6 +166,34 @@ config, press Ctrl+G twice; you don't need to restart CORE.
   it off before asking "what's on my webcam".
 - **No webcam to test with?** Set `camera = "some-video.mp4"` under
   `[gestures]` and it reads the video instead.
+
+## Canvas (uni deadlines)
+
+Type `/due`. The first time, CORE asks for a Canvas **access token**
+(Canvas → Account → Settings → New Access Token) in a masked box and keeps it
+in GNOME Keyring, never in `config.toml` or the chat. If the uni has turned
+tokens off, paste the **Calendar Feed URL** instead (Calendar → Calendar Feed):
+you get due dates, but not what's been handed in or announcements.
+
+```
+⏺ Canvas · due in the next 7 days  checked just now
+  ⎿  Mon 30 Nov   5:44 pm  ENGG1001  Lab report 3  overdue
+     Wed 2 Dec   10:44 pm  ENGG1001  Assignment 2  in 5 h
+     Fri 4 Dec    5:44 pm  MATH1110  Quiz 4        ✓ submitted
+```
+
+Red is overdue and not handed in, yellow is due within a day. Once connected,
+the welcome box shows "Due soon", and you can ask CORE things like "what's due
+this week?" or "any announcements in ENGG1001?". Times are Sydney time.
+
+- CORE asks Canvas at most every 30 minutes and keeps the latest copy in
+  `~/.local/share/core/canvas.db`.
+- Check `[canvas] url` in `config.toml` against your browser's address bar.
+- To disconnect: `secret-tool clear service core username canvas-token` (or
+  `canvas-feed`), or delete "core" in Passwords and Keys. A token Canvas
+  rejects is forgotten by itself, and the next `/due` asks again.
+- Assignment titles and announcements are written by other people, so CORE
+  treats them as data: after reading them, any command needs your y/n.
 
 ## Safety
 

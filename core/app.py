@@ -25,6 +25,7 @@ from core.config import Config, load_config, resolve_accent, resolve_dark, save_
 from core.history import ChatStore
 from core.logo import load_logo
 from core.status import session_kind
+from core.tools.canvas import Canvas, canvas_tools
 from core.tools.senses import look_at_screen, look_at_webcam
 from core.tools.shell import run_command
 
@@ -104,12 +105,13 @@ class CoreApp(App[None]):
         self.active_senses: set[str] = set()  # shown in red in the status bar
         self.store = ChatStore()  # saved chats, for /resume
         self.client = OllamaClient(config.ollama.url)
+        self.canvas = Canvas(config.canvas.url)  # /due, the welcome box and the model share it
         self.conversation = Conversation(
             self.client,
             config.model.main,
             num_ctx=config.model.num_ctx,
             think=config.model.think,
-            tools=[run_command, look_at_screen, look_at_webcam],
+            tools=[run_command, look_at_screen, look_at_webcam, *canvas_tools(self.canvas)],
             cwd=str(Path.home()),
             session=session_kind(),
             vision_model=config.model.vision,

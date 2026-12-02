@@ -74,6 +74,7 @@ Markdown.assistant MarkdownBlock:dark > .code_inline { background: $primary 10%;
 Markdown.assistant MarkdownBlock:light > .code_inline { background: $primary 10%; color: $primary; }
 
 .reply-note { height: auto; }
+.due { height: auto; margin: 1 0 0 0; }
 .reply-error { height: auto; margin: 1 0 0 0; }
 
 /* Thinking: a quiet one-liner you can open */
@@ -103,7 +104,7 @@ Collapsible Contents { padding: 0 0 0 2; }
 #welcome.-narrow #welcome-left { width: 1fr; }
 .welcome-centre { width: 100%; content-align: center middle; }
 #welcome-logo { width: auto; margin: 1 0; color: $primary; text-style: bold; }
-#welcome-recent { margin-top: 1; }
+#welcome-recent, #welcome-due { margin-top: 1; }
 
 /* Gesture mode: a live drawing of your hand on the right */
 HandView {

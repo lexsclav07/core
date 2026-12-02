@@ -28,6 +28,7 @@ COMMANDS = [
     Command("activity", "everything CORE ran, asked about or refused", "show_tab('activity')"),
     Command("settings", "model, thinking and colours", "show_tab('settings')"),
     Command("model", "pick the chat model", "pick_model"),
+    Command("due", "what's due on Canvas (connects it the first time)", "due"),
     Command("talk", "push-to-talk from the mic (ctrl+t)", "talk"),
     Command("signs", "gesture mode on or off (ctrl+g)", "gestures"),
     Command("quit", "close CORE (ctrl+q)", "app.quit"),

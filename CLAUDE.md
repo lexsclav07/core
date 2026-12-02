@@ -45,6 +45,7 @@ core/
   panels/           # the other views: history.py (/resume), activity.py, settings.py
   status.py         # the line under the input: hints, model, context, VRAM, senses
   welcome.py        # welcome box (empty chat) and the shortcuts screen (? or F1)
+  due.py            # /due in the chat and "Due soon" in the welcome box
   handview.py       # gesture mode: live braille drawing of the tracked hand
   theme.tcss        # the look (Textual CSS): black with a light green accent
   widgets.py        # y/n box, masked password field, command blocks (⏺ Bash(…) / ⎿ …)
@@ -74,7 +75,8 @@ core/
     mail_gmail.py   # Gmail API
     mail_outlook.py # Microsoft Graph
     discord.py      # summarise Discord mentions + DMs from desktop notifications
-    canvas.py       # Canvas LMS REST API
+    canvas.py       # Canvas LMS: REST API or calendar feed, SQLite cache, model tools
+    ics.py          # reads .ics files (Canvas's calendar feed)
     calendar.py     # .ics generation + Google Calendar API
   logo/             # logo.txt / small.txt (made from docs/logo.png by from_image.py), frames
   config.py

@@ -27,6 +27,7 @@ SUGGESTIONS = [
     "turn on dark mode",
     "look at my screen and tell me what you see",
     "install prism launcher",
+    "what's due on Canvas this week?",
 ]
 
 
@@ -83,11 +84,12 @@ class Welcome(Vertical):
     MIN_HEIGHT_FOR_LOGO = 32  # rows: logo + tips + the input and status line
     MIN_WIDTH_FOR_COLUMNS = 90
 
-    def __init__(self, logo: str, about: str, recent: list[ChatSummary]) -> None:
+    def __init__(self, logo: str, about: str, recent: list[ChatSummary], due: str = "") -> None:
         super().__init__(id="welcome")
         self.logo = logo
         self.about = about  # e.g. "qwen3:8b · local · ~"
         self.recent = recent
+        self.due = due  # "Due soon" markup (core/due.py), or "" before Canvas is connected
 
     def compose(self) -> ComposeResult:
         self.border_title = f"CORE v{version()}" if version() else "CORE"
@@ -99,8 +101,17 @@ class Welcome(Vertical):
             with Vertical(id="welcome-right"):
                 yield Static(tips_text(), id="welcome-tips")
                 yield Static(recent_text(self.recent), id="welcome-recent")
+                yield Static(self.due, id="welcome-due")
+
+    def show_due(self, markup: str) -> None:
+        """Fill in "Due soon" (after Canvas was checked in the background)."""
+        self.due = markup
+        due = self.query_one("#welcome-due", Static)
+        due.update(markup)
+        due.display = bool(markup)
 
     def on_mount(self) -> None:
+        self.query_one("#welcome-due").display = bool(self.due)
         self.fit(self.app.size.width, self.app.size.height)
 
     def fit(self, width: int, height: int) -> None:
@@ -127,6 +138,10 @@ HELP = f"""\
   [b]/resume[/]  F3   saved chats: enter carries one on, delete removes it
   [b]/activity[/] F4  everything CORE ran, asked about or refused
   [b]/settings[/] F5  model, thinking, colours (saved to config.toml)
+
+[b $primary]Canvas[/]
+  [b]/due[/]         what's due this week. The first time, it asks for a Canvas
+               access token (or calendar feed URL) and keeps it in GNOME Keyring.
 
 [b $primary]Approvals[/]
   Read-only commands run straight away. Anything that changes the PC shows
