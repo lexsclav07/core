@@ -1,0 +1,17 @@
+# CORE at boot, in a detached tmux session. Attach with: tmux attach -t core
+# Installed into ~/.config/systemd/user/ by systemd/install.sh, which fills
+# in @REPO@. With `loginctl enable-linger` it starts before you log in.
+[Unit]
+Description=CORE assistant (tmux session "core")
+
+[Service]
+Type=forking
+# Where uv usually lives; user services start with a short PATH.
+Environment=PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/systemd/start-core
+ExecStop=/usr/bin/tmux kill-session -t core
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

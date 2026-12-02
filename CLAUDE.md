@@ -60,6 +60,7 @@ core/
   tools/
     registry.py     # @tool: builds the Ollama schema from type hints + docstring
     pty_runner.py   # run commands in a PTY, stream output, handle sudo prompts
+    desktop_env.py  # WAYLAND_DISPLAY etc. from systemd, when CORE started before login
     shell.py        # run_command tool: classify → taint → approve → run → audit
     files.py        # read, search, write files
     packages.py     # dnf, flatpak, RPM Fusion helpers
@@ -81,8 +82,8 @@ core/
   logo/             # logo.txt / small.txt (made from docs/logo.png by from_image.py), frames
   config.py
   secrets.py
-systemd/            # user units
-autostart/          # GNOME .desktop file
+systemd/            # core.service (user unit), start-core (tmux), install.sh
+autostart/          # GNOME .desktop file (filled in by systemd/install.sh)
 tests/
 ```
 

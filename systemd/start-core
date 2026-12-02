@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Start CORE in a detached tmux session called "core", unless it's running.
+#   start-core           what core.service runs at boot
+#   start-core --attach  start it if needed, then attach (the login autostart)
+set -euo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if ! tmux has-session -t core 2>/dev/null; then
+    # If CORE crashes, the error stays on screen and it starts again in 5 s.
+    # Quitting it normally (ctrl+q) ends the session.
+    run='until uv run --project "$1" core; do
+        printf "\033[?1049l\033[?25h"  # leave full-screen mode, show the cursor
+        echo; echo "CORE stopped with an error (above). Starting again in 5 s; ctrl+c to stop."
+        sleep 5
+    done'
+    # -x/-y: a size until a terminal attaches (then it takes that one's size).
+    tmux new-session -d -s core -x 160 -y 48 -c "$HOME" bash -c "$run" _ "$repo"
+    tmux set-option -t core mouse on                # scroll and click inside CORE
+    tmux set-option -t core status off              # CORE has its own status line
+    tmux set-option -s escape-time 10               # Esc reaches CORE straight away
+    tmux set-option -as terminal-features ',*:RGB'  # true colour: CORE's own green
+fi
+
+if [[ ${1:-} == --attach ]]; then
+    exec tmux attach -t core
+fi

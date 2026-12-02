@@ -167,6 +167,46 @@ config, press Ctrl+G twice; you don't need to restart CORE.
 - **No webcam to test with?** Set `camera = "some-video.mp4"` under
   `[gestures]` and it reads the video instead.
 
+## Startup and remote access
+
+```sh
+systemd/install.sh            # start at boot, open on login
+systemd/install.sh --remove   # undo it
+```
+
+This installs a systemd **user** service that runs CORE in a tmux session
+called `core`, and turns on `loginctl enable-linger` so it starts at boot
+rather than at login (it's up for SSH after a reboot, and it doesn't miss
+notifications). When you log in, your terminal (`[ui] terminal`) opens
+attached to it. Everything goes in your home folder.
+
+- **Attach** from any terminal: `tmux attach -t core`. **Detach** (CORE keeps
+  running): ctrl+b then d.
+- If CORE crashes, the error stays on screen and it starts again after 5 s.
+  Quitting it (ctrl+q) ends the session: `systemctl --user restart core`
+  brings it back.
+- CORE started before login has no display, so for each command it asks
+  systemd for the desktop's `WAYLAND_DISPLAY` once you've logged in. Apps it
+  opens then appear on your screen.
+- GNOME Keyring stays locked until you log in, so Canvas waits until then.
+
+**From the Windows laptop** (once, with Tailscale on both machines and `sshd`
+on the PC using key-only login, per CLAUDE.md):
+
+1. In `C:\Users\<you>\.ssh\config`:
+   ```
+   Host core-pc
+       HostName <the PC's Tailscale name>
+       User <your Fedora username>
+   ```
+2. In your PowerShell profile (`notepad $PROFILE`):
+   ```powershell
+   function core { ssh -t core-pc tmux attach -t core }
+   ```
+
+Then `core` in Windows Terminal opens the same session as on the PC. Screen,
+webcam and mic are the PC's, and CORE says so. Gesture mode is refused over SSH.
+
 ## Canvas (uni deadlines)
 
 Type `/due`. The first time, CORE asks for a Canvas **access token**
