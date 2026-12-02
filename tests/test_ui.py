@@ -2,8 +2,10 @@
 command blocks. Pure functions, plus runs of the real chat screen against a
 fake Ollama."""
 
+import asyncio
 import json
 import re
+from collections.abc import AsyncIterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -11,15 +13,16 @@ from typing import Any
 import httpx
 import pytest
 from textual.markup import to_content
+from textual.widgets import Static
 
 from core.agent.ollama_client import OllamaClient
 from core.app import CoreApp
-from core.chat import ChatScreen, StatusLine, turn_summary
+from core.chat import ChatScreen, StatusLine, error_hint, sentence, turn_summary
 from core.commands import command_for, matching
 from core.config import Config
 from core.handview import render as draw_hand
 from core.history import ChatSummary
-from core.spinner import spinner_line
+from core.spinner import running_text, spinner_line
 from core.status import Snapshot, escape, level, render, short
 from core.welcome import Welcome, greeting, recent_text, tips_text
 from core.widgets import highlight
@@ -115,6 +118,20 @@ def test_spinner_line() -> None:
 
 
 # Slash commands ----------------------------------------------------------------
+
+
+def test_spinner_names_only_the_first_line_of_a_command() -> None:
+    assert running_text("cat > notes.txt <<'EOF'\nhi\nEOF") == "Running cat > notes.txt <<'EOF'"
+    assert running_text("x" * 100) == "Running " + "x" * 40  # the line is one row tall
+    assert running_text("   ") == "Running "  # never an IndexError on a blank command
+
+
+def test_errors_read_as_sentences_with_a_hint() -> None:
+    assert sentence("can't reach Ollama: refused") == "Can't reach Ollama: refused"
+    assert sentence("") == ""
+    assert "systemctl status ollama" in error_hint("can't reach Ollama: refused", "qwen3:8b")
+    assert "ollama pull qwen3:8b" in error_hint('model "qwen3:8b" not found', "qwen3:8b")
+    assert error_hint("out of memory", "qwen3:8b") == ""
 
 
 def test_slash_menu_matches_as_you_type() -> None:
@@ -328,3 +345,90 @@ async def test_a_yes_typed_too_soon_does_not_approve(app: CoreApp) -> None:
         await pilot.press("enter")  # now it's a real answer (Yes is highlighted)
         await asking.wait()
         assert asking.result is True
+
+
+def dead_ollama() -> OllamaClient:
+    def handle(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused")
+
+    return OllamaClient("http://ollama", transport=httpx.MockTransport(handle))
+
+
+def slow_ollama() -> OllamaClient:
+    """Starts a reply, then goes quiet, so there's time to press Esc."""
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path in ("/api/version", "/api/ps"):
+            return httpx.Response(200, json={"version": "0.13.0", "models": []})
+
+        async def body() -> AsyncIterator[bytes]:
+            line = {"message": {"role": "assistant", "content": "Let me see"}, "done": False}
+            yield (json.dumps(line) + "\n").encode()
+            await asyncio.sleep(30)
+
+        return httpx.Response(200, content=body())
+
+    return OllamaClient("http://ollama", transport=httpx.MockTransport(handle))
+
+
+async def wait_for(pilot: Any, selector: str) -> None:
+    for _ in range(60):
+        await pilot.pause(0.05)
+        if pilot.app.screen.query(selector):
+            return
+
+
+async def test_ollama_down_says_what_to_try(app: CoreApp) -> None:
+    app.client = app.conversation.client = dead_ollama()
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        await pilot.press(*"hi", "enter")
+        await wait_for(pilot, ".reply-error")
+        error = str(app.screen.query_one(".reply-error", Static).render())
+        assert error.startswith("⏺ Can't reach Ollama")
+        hint = str(app.screen.query_one(".reply-note", Static).render())
+        assert "systemctl status ollama" in hint
+
+
+async def test_esc_interrupts_a_reply_and_says_so(app: CoreApp) -> None:
+    app.client = app.conversation.client = slow_ollama()
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        chat = app.screen
+        assert isinstance(chat, ChatScreen)
+        await pilot.press(*"hi", "enter")
+        await pilot.pause(0.3)
+        assert chat.replying
+        await pilot.press("escape")
+        await wait_for(pilot, ".reply-note")
+        assert not chat.replying
+        assert "Interrupted" in str(chat.query_one(".reply-note", Static).render())
+
+
+async def test_tab_finishes_a_slash_command_and_stays_put(app: CoreApp) -> None:
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        chat = app.screen
+        assert isinstance(chat, ChatScreen)
+        await pilot.press("/", "r", "e", "tab")
+        assert chat.prompt.value == "/resume" and app.focused is chat.prompt
+        assert len(app.conversation.history) == 1  # nothing ran or was sent
+        chat.prompt.value = "plain words"
+        await pilot.press("tab")
+        assert app.focused is chat.prompt  # Tab never wanders off the input
+
+
+async def test_page_up_scrolls_the_chat_but_keeps_the_cursor(app: CoreApp) -> None:
+    app.client = app.conversation.client = fake_ollama("\n\n".join(f"Line {i}." for i in range(80)))
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        chat = app.screen
+        assert isinstance(chat, ChatScreen)
+        await send(pilot, "long one please")
+        await pilot.pause(0.2)
+        bottom = chat.messages.scroll_y
+        assert bottom > 0
+        await pilot.press("pageup")
+        assert chat.messages.scroll_y < bottom and app.focused is chat.prompt
+        await pilot.press("pagedown")
+        assert chat.messages.scroll_y == bottom

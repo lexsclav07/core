@@ -34,6 +34,7 @@ from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Collapsible, Input, Markdown, Select, Static, TabbedContent, TabPane
 from textual.widgets.markdown import MarkdownStream
@@ -50,7 +51,7 @@ from core.logo import load_small_logo
 from core.panels.activity import ActivityPanel
 from core.panels.history import HistoryPanel
 from core.panels.settings import SettingsPanel
-from core.spinner import Spinner
+from core.spinner import Spinner, running_text
 from core.status import Snapshot, render, session_kind, vram_usage
 from core.tools import gestures
 from core.tools.mic import MicError, Recorder, transcribe
@@ -86,6 +87,20 @@ def turn_summary(seconds: float, tokens: int, writing_s: float) -> str:
     if tokens and writing_s > 0:
         parts.append(f"{tokens / writing_s:.0f} tok/s")
     return " · ".join(parts)
+
+
+def sentence(message: str) -> str:
+    """Capitalise the first letter only: "can't reach Ollama" → "Can't reach Ollama"."""
+    return message[:1].upper() + message[1:]
+
+
+def error_hint(message: str, model: str) -> str:
+    """What to try when Ollama gives an error, if there's an obvious thing."""
+    if "can't reach" in message:
+        return "Is Ollama running? Check with: systemctl status ollama"
+    if "not found" in message:
+        return f"Pull it with `ollama pull {model}`, or pick another with /model"
+    return ""
 
 
 def you_said(text: str) -> Horizontal:
@@ -184,6 +199,23 @@ class ReplyBlock:
             self.answer_stream = Markdown.get_stream(md)
         await self.answer_stream.write(text)
 
+    async def note(self, text: str, style: str) -> None:
+        """A status line under the reply, like Claude Code's `⎿  Interrupted`.
+
+        `style` can use the theme's colours ("$warning"), as it's Content.
+        """
+        await self.close()
+        line = Content.assemble(("  ⎿  ", "dim"), (text, style))
+        await self.messages.mount(Static(line, classes="reply-note"))
+
+    async def error(self, message: str, hint: str) -> None:
+        """Something went wrong talking to the model: a red line, and what to try."""
+        await self.close()
+        line = Content.assemble(("⏺ ", "$error"), (sentence(message), "$error"))
+        await self.messages.mount(Static(line, classes="reply-error"))
+        if hint:
+            await self.note(hint, "dim")
+
     async def retract(self) -> None:
         """Take this reply off the screen (the model is about to redo it)."""
         await self.close()
@@ -213,6 +245,9 @@ class ChatScreen(Screen[None]):
         Binding("f5", "show_tab('settings')", "Settings", show=False),
         Binding("up", "history(-1)", show=False),
         Binding("down", "history(1)", show=False),
+        Binding("tab", "complete", show=False),
+        Binding("pageup", "scroll_chat(-1)", show=False),
+        Binding("pagedown", "scroll_chat(1)", show=False),
     ]
 
     def __init__(self) -> None:
@@ -225,6 +260,7 @@ class ChatScreen(Screen[None]):
         self.gesture_worker: Worker[None] | None = None
         self.chat_id: int | None = None  # this chat's row in History
         self.last_turn = ""  # e.g. "2.6s · 37 tok/s", shown while idle
+        self.open_models_next = False  # /model: open the list when Settings appears
         self.sent: list[str] = []  # for ↑/↓
         self.history_at = 0
         self.draft = ""  # what was typed before ↑
@@ -311,6 +347,10 @@ class ChatScreen(Screen[None]):
             return busy or self.tab != "chat" or bool(self.menu.display)
         if action == "toggle_output":
             return self.last_block is not None and self.tab == "chat"
+        if action in ("history", "scroll_chat"):
+            # Only for the chat: ↑ in the Resume search box mustn't change the
+            # (hidden) chat input.
+            return self.tab == "chat"
         return True
 
     # Views ---------------------------------------------------------------
@@ -335,12 +375,16 @@ class ChatScreen(Screen[None]):
         elif tab == "settings":
             settings = self.query_one(SettingsPanel)
             settings.refresh_models()
-            settings.focus()
+            if self.open_models_next:
+                self.open_models_next = False
+                self.call_after_refresh(self._open_model_list)  # once it's on screen
+            else:
+                settings.focus()
         self._changed()
 
     def action_escape(self) -> None:
         """Esc: close the / menu, stop what's running, or go back to the chat."""
-        if self.menu.display:
+        if self.tab == "chat" and self.menu.display:
             self.prompt.value = ""
         elif self.running is not None or self.replying:
             self.action_cancel()
@@ -349,10 +393,35 @@ class ChatScreen(Screen[None]):
 
     def action_pick_model(self) -> None:
         """/model: the Settings view with the model list open."""
-        self.action_show_tab("settings")
+        if self.tab == "settings":
+            self._open_model_list()
+        else:
+            # Opened when the view arrives (on_tabbed_content_tab_activated):
+            # opening it now, the view taking focus would close it again.
+            self.open_models_next = True
+            self.action_show_tab("settings")
+
+    def _open_model_list(self) -> None:
         picker = self.query_one("#set-model", Select)
         picker.focus()
         picker.expanded = True
+
+    def action_complete(self) -> None:
+        """Tab: finish typing the highlighted / command. It never leaves the input."""
+        if self.tab != "chat":
+            self.focus_next()  # elsewhere, Tab moves between boxes as usual
+            return
+        chosen = self.menu.chosen
+        if chosen is not None:
+            self.prompt.value = f"/{chosen.name}"
+            self.prompt.cursor_position = len(self.prompt.value)
+
+    def action_scroll_chat(self, pages: int) -> None:
+        """PageUp/PageDown scroll the chat while the cursor stays in the input."""
+        if pages < 0:
+            self.messages.scroll_page_up(animate=False)
+        else:
+            self.messages.scroll_page_down(animate=False)
 
     def _changed(self) -> None:
         """Something started or stopped: update the input, the hint and the spinner."""
@@ -452,9 +521,9 @@ class ChatScreen(Screen[None]):
                 else:
                     await reply.content(chunk.text)
         except OllamaError as e:
-            await reply.content(f"**Error:** {e}")
+            await reply.error(str(e), error_hint(str(e), self.core.conversation.model))
         except asyncio.CancelledError:
-            await reply.content("\n\n*(interrupted)*")
+            await reply.note("Interrupted · tell CORE what to do instead", "$warning")
             raise
         finally:
             spinner.stop()
@@ -561,6 +630,9 @@ class ChatScreen(Screen[None]):
 
     async def on_option_list_option_selected(self, event: CommandMenu.OptionSelected) -> None:
         """A / command was clicked in the menu."""
+        if event.option_list is not self.menu:
+            return  # another list, e.g. the model picker's
+        event.stop()
         command = self.menu.chosen
         self.prompt.value = ""
         if command is not None:
@@ -667,7 +739,7 @@ class ChatScreen(Screen[None]):
     def on_command_block_changed(self, event: CommandBlock.Changed) -> None:
         if event.block is self.last_block:  # not a gesture macro: those take no input
             spinner = self.query_one(Spinner)
-            spinner.doing = f"Running {event.block.command[:40]}" if self.running else ""
+            spinner.doing = running_text(event.block.command) if self.running else ""
             self._changed()
 
     # AgentUI (see core/tools/registry.py) ---------------------------------

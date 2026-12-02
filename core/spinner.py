@@ -31,6 +31,12 @@ def spinner_line(frame: int, doing: str, seconds: float, tokens: int) -> str:
     return f"[$primary]{glyph} {escape(doing)}…[/] [$text-muted]({' · '.join(stats)})[/]"
 
 
+def running_text(command: str, width: int = 40) -> str:
+    """What the line says while a command runs: only its first line, as it's one line tall."""
+    first = (command.strip().splitlines() or [""])[0]
+    return f"Running {first[:width]}"
+
+
 class Spinner(Static):
     def __init__(self) -> None:
         super().__init__(id="spinner")
