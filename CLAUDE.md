@@ -71,10 +71,10 @@ core/
     macros.py       # gesture macros through risk.py: arm (y/n) → fire → audit
     gestures.py     # gesture mode (Ctrl+G): runs the worker, fires macros
     mic.py          # push-to-talk recording → faster-whisper
-    notify.py       # read GNOME notifications from D-Bus, send notifications
+    notify.py       # keep desktop notifications (D-Bus monitor) for "what did I miss?"
     mail_gmail.py   # Gmail API
     mail_outlook.py # Microsoft Graph
-    discord.py      # summarise Discord mentions + DMs from desktop notifications
+    # (Discord: its notifications are the mentions + DMs, read via notify.py)
     canvas.py       # Canvas LMS: REST API or calendar feed, SQLite cache, model tools
     ics.py          # reads .ics files (Canvas's calendar feed)
     calendar.py     # .ics generation + Google Calendar API

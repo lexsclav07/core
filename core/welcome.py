@@ -23,7 +23,7 @@ from core.tools.signs import EMOJI, SIGNS, THUMB_SIGNS
 
 SUGGESTIONS = [
     "what GPU do I have, and is the driver working?",
-    "how much free disk space do I have?",
+    "what did I miss on Discord?",
     "turn on dark mode",
     "look at my screen and tell me what you see",
     "install prism launcher",

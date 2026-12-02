@@ -195,6 +195,23 @@ this week?" or "any announcements in ENGG1001?". Times are Sydney time.
 - Assignment titles and announcements are written by other people, so CORE
   treats them as data: after reading them, any command needs your y/n.
 
+## Notifications and Discord
+
+CORE keeps the desktop notifications it sees, so you can ask "what did I miss
+on Discord?" even after dismissing them. Discord notifies for your mentions
+and DMs, so that's exactly what CORE summarises. It listens on the session
+D-Bus as a monitor, which can only read: it can't send, change or answer
+anything. It never logs in to Discord or uses Discord's API (a "self-bot"
+breaks Discord's rules and can get your account banned), so it can't reply
+for you either.
+
+- Kept for `keep_days` (7) in `~/.local/share/core/notifications.db`, on this
+  PC only. `save = false` under `[notifications]` turns listening off.
+- CORE only sees notifications that arrive while it's running, which is why
+  it starts at boot (see Startup).
+- Message text is written by other people, so CORE treats it as data: after
+  reading it, any command needs your y/n.
+
 ## Safety
 
 Every command CORE runs is checked by `core/agent/risk.py`:
