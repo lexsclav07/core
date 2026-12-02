@@ -19,6 +19,7 @@ from typing import Any
 
 from rich.text import Text
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import DataTable, Input, Static
 
@@ -34,7 +35,8 @@ OUTCOME = {
     "blocked": "refused",
     "invalid": "wouldn't work",
 }
-TIER_STYLE = {"SAFE": "green", "CONFIRM": "yellow", "BLOCKED": "bold red"}
+# Which theme colour each tier is shown in (libadwaita green, yellow, red).
+TIER_COLOUR = {"SAFE": "success", "CONFIRM": "warning", "BLOCKED": "error"}
 
 
 def read_entries(path: Path, limit: int = LIMIT) -> list[dict[str, Any]]:
@@ -91,6 +93,8 @@ def _long_time(value: object) -> str:
 
 
 class ActivityPanel(Vertical):
+    BINDINGS = [Binding("down", "focus_table", show=False)]  # from the filter into the list
+
     def __init__(self, path: Path | None = None) -> None:
         super().__init__(id="activity")
         self.path = path or audit_path()
@@ -108,6 +112,9 @@ class ActivityPanel(Vertical):
         table.add_columns("When", "Tier", "Outcome", "Exit", "Command")
         self.reload()
         self.set_interval(2, self._reload_if_changed)
+
+    def action_focus_table(self) -> None:
+        self.query_one(DataTable).focus()
 
     def _reload_if_changed(self) -> None:
         if not self.display or not self.is_on_screen:
@@ -129,7 +136,7 @@ class ActivityPanel(Vertical):
             tier = str(entry.get("tier", "?"))
             exit_code = entry.get("exit_code")
             table.add_row(
-                self._when(entry), Text(tier, TIER_STYLE.get(tier, "")),
+                self._when(entry), Text(tier, self._tier_style(tier)),
                 OUTCOME.get(str(entry.get("approval")), str(entry.get("approval"))),
                 "—" if exit_code is None else str(exit_code), Text(command),
             )  # fmt: skip
@@ -145,6 +152,11 @@ class ActivityPanel(Vertical):
 
     def _show(self, entry: dict[str, Any] | None, empty: str = "") -> None:
         self.query_one("#activity-detail", Static).update(detail(entry) if entry else empty)
+
+    def _tier_style(self, tier: str) -> str:
+        """A table cell is drawn by rich, which doesn't know "$error", so look up the hex."""
+        colour = getattr(self.app.current_theme, TIER_COLOUR.get(tier, ""), None)
+        return f"bold {colour}" if tier == "BLOCKED" and colour else colour or ""
 
     @staticmethod
     def _when(entry: dict[str, Any]) -> str:

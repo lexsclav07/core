@@ -89,6 +89,10 @@ PALETTES = {
 }
 
 
+# Markdown headings in replies: bold, like Claude Code's, not Textual's underlined H2.
+HEADINGS = {f"markdown-h{n}-text-style": "bold" for n in range(1, 7)}
+
+
 class CoreApp(App[None]):
     TITLE = "CORE"
     CSS_PATH = "theme.tcss"
@@ -129,6 +133,7 @@ class CoreApp(App[None]):
             name, primary=accent, secondary=accent, accent=accent, dark=dark,
             background=p.background, surface=p.surface, panel=p.panel,
             foreground=p.foreground, success=p.success, warning=p.warning, error=p.error,
+            variables=HEADINGS,
         )  # fmt: skip
         self.register_theme(theme)
         self.theme = name
@@ -157,13 +162,12 @@ class CoreApp(App[None]):
                                 screen.action_talk)  # fmt: skip
             yield SystemCommand("Help", "Keys, approvals, and where CORE keeps things (F1)",
                                 screen.action_help)  # fmt: skip
-            for tab, about in [
-                ("history", "Saved chats: search, reopen, delete (F3)"),
-                ("activity", "Everything CORE ran or refused (F4)"),
-                ("settings", "Model, thinking, light/dark, accent (F5)"),
+            for name, tab, about in [
+                ("Resume", "history", "Saved chats: search, carry one on, delete (/resume, F3)"),
+                ("Activity", "activity", "Everything CORE ran or refused (/activity, F4)"),
+                ("Settings", "settings", "Model, thinking, light/dark, accent (/settings, F5)"),
             ]:
-                yield SystemCommand(tab.title(), about,
-                                    lambda tab=tab: screen.action_show_tab(tab))  # fmt: skip
+                yield SystemCommand(name, about, lambda tab=tab: screen.action_show_tab(tab))
         yield from super().get_system_commands(screen)
 
     async def on_unmount(self) -> None:

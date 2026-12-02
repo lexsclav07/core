@@ -5,8 +5,9 @@ output under `⎿`), and questions are a box at the bottom with numbered
 choices.
 
 All text that comes from the model or from commands is shown with
-markup=False / rich Text, so a `[red]` or `[ -f x ]` in it is shown as-is
-instead of being read as Textual styling.
+markup=False, rich Text or Content.assemble (which all take text as plain),
+so a `[red]` or `[ -f x ]` in it is shown as-is instead of being read as
+Textual styling.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Grid, Vertical
+from textual.content import Content
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Input, Static
@@ -180,24 +182,26 @@ class PasswordModal(ModalScreen[str | None]):
         self.dismiss(None)
 
 
-# What each status says under the command, and its colour.
+# What each status says under the command, and its colour. $success, $warning
+# and $error are the theme's (libadwaita) colours; a plain "red" here would be
+# Textual's own ANSI red instead (see app.py).
 OUTCOMES: dict[str, tuple[str, str]] = {
-    "waiting": ("Waiting for your y/n…", "yellow"),
+    "waiting": ("Waiting for your y/n…", "$warning"),
     "running": ("Running…", "dim"),
-    "blocked": ("Refused: {reason}", "red"),
+    "blocked": ("Refused: {reason}", "$error"),
     "denied": ("Not run: you said no", "dim"),
-    "invalid": ("Not run: it wouldn't have worked (checked first)", "yellow"),
-    "not approved": ("Not run: it needs a y/n now (ctrl+g twice)", "yellow"),
-    "launched": ("Started", "green"),
-    "stopped": ("Stopped", "yellow"),
-    "killed by Lex": ("Stopped", "yellow"),
-    "timed out": ("Timed out", "red"),
-    "command not found": ("Command not found", "red"),
+    "invalid": ("Not run: it wouldn't have worked (checked first)", "$warning"),
+    "not approved": ("Not run: it needs a y/n now (ctrl+g twice)", "$warning"),
+    "launched": ("Started", "$success"),
+    "stopped": ("Stopped", "$warning"),
+    "killed by Lex": ("Stopped", "$warning"),
+    "timed out": ("Timed out", "$error"),
+    "command not found": ("Command not found", "$error"),
 }
 # The bullet's colour; anything not listed (a failed exit, refused) is red.
-BULLET = {"exit 0": "green", "launched": "green", "running": "yellow", "waiting": "yellow",
-          "stopped": "yellow", "killed by Lex": "yellow", "saved": "dim", "denied": "dim",
-          "invalid": "dim", "not approved": "dim"}  # fmt: skip
+BULLET = {"exit 0": "$success", "launched": "$success", "running": "$warning",
+          "waiting": "$warning", "stopped": "$warning", "killed by Lex": "$warning",
+          "saved": "dim", "denied": "dim", "invalid": "dim", "not approved": "dim"}  # fmt: skip
 
 
 class CommandBlock(Vertical):
@@ -287,21 +291,20 @@ class CommandBlock(Vertical):
             self.query_one(".command-header", Static).update(self._header())
             self._render_output()
 
-    def _header(self) -> Text:
-        header = Text()  # not Text("⏺ ", style): that style would colour the whole line
-        header.append("⏺ ", BULLET.get(self.status, "red"))
+    def _header(self) -> Content:
+        # Content, not rich Text, so "$success" etc. resolve to the theme's colours.
+        parts: list[tuple[str, str] | str] = [("⏺ ", BULLET.get(self.status, "$error"))]
         if self.trigger:
-            header.append(f"{self.trigger} · ", "bold")
-        header.append("Bash", "bold")
-        header.append(f"({self.command})")
+            parts.append((f"{self.trigger} · ", "bold"))
+        parts += [("Bash", "bold"), f"({self.command})"]
         extras = []
         if self.approved:
             extras.append("approved")
         if self.duration is not None and self.duration >= 0.1:
             extras.append(f"{self.duration:.1f}s")
         if extras:
-            header.append("  " + " · ".join(extras), "dim")
-        return header
+            parts.append(("  " + " · ".join(extras), "dim"))
+        return Content.assemble(*parts)
 
     def _outcome(self) -> tuple[str, str] | None:
         """The line under the command saying how it went, if there is one."""
@@ -311,7 +314,7 @@ class CommandBlock(Vertical):
             text, style = OUTCOMES[self.status]
             return text.format(reason=self.assessment.reason), style
         if self.status.startswith("exit ") and self.status != "exit 0":
-            return f"Exit {self.status.removeprefix('exit ')}", "red"
+            return f"Exit {self.status.removeprefix('exit ')}", "$error"
         return None
 
     def _render_output(self) -> None:
@@ -328,12 +331,11 @@ class CommandBlock(Vertical):
         rows += [(line, "dim") for line in lines]
         if not rows and self.status == "exit 0":
             rows = [("(no output)", "dim")]
-        body = Text()
+        parts: list[tuple[str, str] | str] = []
         for i, (line, style) in enumerate(rows):
-            body.append("  ⎿  " if i == 0 else "     ", "dim")
-            body.append(line, style)
+            parts += [("  ⎿  " if i == 0 else "     ", "dim"), (line, style)]
             if i < len(rows) - 1:
-                body.append("\n")
+                parts.append("\n")
         out = self.query_one(".command-output", Static)
         out.display = bool(rows)
-        out.update(body)
+        out.update(Content.assemble(*parts))

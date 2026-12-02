@@ -50,16 +50,31 @@ TabPane { padding: 0; }
 #menu > .option-list--option-highlighted { background: $panel; color: $primary; }
 
 /* The conversation */
-#messages { padding: 0 2; }
+#messages { padding: 0 2 1 2; }  /* a blank line above the input box */
 .user { height: auto; margin: 1 0 0 0; }
 .user .mark { width: 2; color: $text-muted; }
 .user .said { width: 1fr; color: $text-muted; }
 .reply { height: auto; margin: 1 0 0 0; }
 .reply .bullet { width: 2; color: $foreground; }
 .assistant { width: 1fr; margin: 0; padding: 0; background: transparent; }
+/* Headings get a line above and below, code blocks sit on a slightly lighter
+   panel so they stand out from the text. */
+.assistant MarkdownHeader { margin: 1 0 1 0; }
+.assistant MarkdownFence { background: $panel; padding: 0; margin: 1 0; }
+.assistant MarkdownFence > Label { padding: 0 1; }
+/* The first block of a reply starts on the ⏺ line, even when it's a heading,
+   and the last one leaves no blank line under the reply. Write all four sides:
+   in Textual, `margin-top: 0` alone sets the other three to 0 as well. */
+.assistant > MarkdownBlock:first-child { margin: 0 0 1 0; }
+.assistant > MarkdownBlock:last-child { margin: 1 0 0 0; }
+.assistant > MarkdownBlock:first-child:last-child { margin: 0; }
+.assistant > MarkdownParagraph:last-child { margin: 0; }
 /* Inline `code` in the accent colour, not Textual's warning yellow */
 Markdown.assistant MarkdownBlock:dark > .code_inline { background: $primary 10%; color: $primary; }
 Markdown.assistant MarkdownBlock:light > .code_inline { background: $primary 10%; color: $primary; }
+
+.reply-note { height: auto; }
+.reply-error { height: auto; margin: 1 0 0 0; }
 
 /* Thinking: a quiet one-liner you can open */
 Collapsible { margin: 1 0 0 0; padding: 0; border: none; background: transparent; }
