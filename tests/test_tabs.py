@@ -151,3 +151,54 @@ async def test_settings_change_the_look_at_once(app: CoreApp) -> None:
         screen(app).query_one("#set-accent", Select).value = "#9141ac"
         await pilot.pause(0.1)
         assert app.theme == "core-light-9141ac"
+
+
+async def test_model_command_opens_the_model_list(app: CoreApp) -> None:
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        await pilot.press(*"/model", "enter")
+        await pilot.pause(0.3)
+        picker = screen(app).query_one("#set-model", Select)
+        assert screen(app).tab == "settings" and picker.expanded
+        await pilot.press("escape")  # the first Esc closes the list...
+        assert not picker.expanded and screen(app).tab == "settings"
+        await pilot.press("escape")  # ...the second goes back to the chat
+        assert screen(app).tab == "chat"
+
+
+async def test_picking_a_model_leaves_the_chat_box_alone(app: CoreApp) -> None:
+    # The model list is an OptionList, like the / menu: picking from it must not
+    # run the menu's handler, which clears the chat box.
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        await pilot.press(*"/model", "enter")
+        await pilot.pause(0.3)
+        screen(app).prompt.value = "half-typed"
+        await pilot.press("up", "enter")  # llama3.1:8b, above qwen3:8b
+        await pilot.pause(0.2)
+        assert app.conversation.model == "llama3.1:8b"
+        assert screen(app).tab == "settings" and screen(app).prompt.value == "half-typed"
+
+
+async def test_arrows_in_the_resume_search_stay_out_of_the_chat_box(app: CoreApp) -> None:
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape")
+        await send(pilot, "first chat")
+        chat = screen(app)
+        chat.prompt.value = "half-typed"
+        await pilot.press("f3")
+        await pilot.pause(0.2)
+        assert isinstance(app.focused, Input) and app.focused.id == "history-search"
+        await pilot.press("up")
+        assert chat.prompt.value == "half-typed"  # ↑ isn't the chat's message history here
+        await pilot.press("down")
+        assert isinstance(app.focused, DataTable)  # ↓ goes into the list of chats
+
+
+async def test_down_from_the_activity_filter_goes_into_the_table(app: CoreApp) -> None:
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("escape", "f4")
+        await pilot.pause(0.2)
+        screen(app).query_one("#activity-filter", Input).focus()
+        await pilot.press(*"dnf", "down")
+        assert isinstance(app.focused, DataTable)

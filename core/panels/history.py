@@ -1,4 +1,4 @@
-"""The History tab (F3): saved chats, newest first. Enter opens one.
+"""The Resume view (/resume or F3): saved chats, newest first. Enter opens one.
 
 Opening a chat puts it back on the Chat tab and CORE carries on from where
 it was, with everything it knew then (see history.py and Conversation.load).
@@ -27,7 +27,10 @@ if TYPE_CHECKING:
 
 class HistoryPanel(Vertical):
     # Delete only, not a letter: letters belong to the search box.
-    BINDINGS = [Binding("delete", "delete", "Delete chat")]
+    BINDINGS = [
+        Binding("delete", "delete", "Delete chat"),
+        Binding("down", "focus_table", show=False),  # from the search box into the list
+    ]
 
     class Open(Message):
         """Lex picked a chat to carry on."""
@@ -84,6 +87,9 @@ class HistoryPanel(Vertical):
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         if event.row_key.value is not None:
             self.post_message(self.Open(int(event.row_key.value)))
+
+    def action_focus_table(self) -> None:
+        self.query_one(DataTable).focus()
 
     def action_delete(self) -> None:
         table = self.query_one(DataTable)
