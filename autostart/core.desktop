@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CORE
+Comment=Open the CORE assistant (its tmux session; starts it if needed)
+# Installed into ~/.config/autostart/ by systemd/install.sh, which fills in
+# @TERMINAL@ ([ui] terminal in config.toml) and @REPO@.
+Exec=@TERMINAL@ -- @REPO@/systemd/start-core --attach
+Icon=utilities-terminal
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=2

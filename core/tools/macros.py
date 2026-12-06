@@ -20,6 +20,7 @@ terminal, sudo can't ask for a password, so sudo macros are turned down.
 from __future__ import annotations
 
 import asyncio
+import os
 import shlex
 import time
 from collections.abc import Mapping
@@ -29,6 +30,7 @@ from typing import Protocol
 
 from core.agent import audit
 from core.agent.risk import Assessment, Tier, classify, default_context
+from core.tools.desktop_env import with_desktop
 from core.tools.registry import CommandView
 from core.tools.signs import label
 
@@ -137,7 +139,7 @@ async def fire(ui: MacroUI, macro: Macro, session: str) -> None:
 async def launch(command: str) -> int | None:
     """Start `command` detached. Its exit code if it ends quickly, else None."""
     proc = await asyncio.create_subprocess_exec(
-        "bash", "-c", command, cwd=Path.home(),
+        "bash", "-c", command, cwd=Path.home(), env=await with_desktop(os.environ),
         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
         start_new_session=True,  # its own session: it outlives CORE, and Ctrl+C can't hit it

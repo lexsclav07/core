@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import time
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from textual import events, work
@@ -45,15 +46,18 @@ from core.agent.ollama_client import OllamaError
 from core.agent.risk import Assessment, Tier
 from core.commands import CommandMenu, command_for
 from core.config import load_config
+from core.due import DueBlock, due_soon_text
 from core.handview import HandView
 from core.history import ChatSummary, from_lex, outcome, replay, title_for
 from core.logo import load_small_logo
 from core.panels.activity import ActivityPanel
 from core.panels.history import HistoryPanel
 from core.panels.settings import SettingsPanel
+from core.secrets import SecretsError
 from core.spinner import Spinner, running_text
 from core.status import Snapshot, render, session_kind, vram_usage
 from core.tools import gestures
+from core.tools.canvas import TZ, CanvasError
 from core.tools.mic import MicError, Recorder, transcribe
 from core.tools.pty_runner import RunningCommand
 from core.tools.senses import notify_desktop
@@ -87,6 +91,13 @@ def turn_summary(seconds: float, tokens: int, writing_s: float) -> str:
     if tokens and writing_s > 0:
         parts.append(f"{tokens / writing_s:.0f} tok/s")
     return " · ".join(parts)
+
+
+CANVAS_HOW = (
+    "In Canvas: Account → Settings → New Access Token, then paste it here. If "
+    "tokens are turned off, paste the Calendar Feed URL instead (Calendar → "
+    "Calendar Feed). It goes straight into GNOME Keyring, never the chat or a file."
+)
 
 
 def sentence(message: str) -> str:
@@ -296,11 +307,31 @@ class ChatScreen(Screen[None]):
             recent: list[ChatSummary] = self.core.store.chats(limit=3)
         except sqlite3.Error:
             recent = []
-        return Welcome(load_small_logo(), about, recent)
+        snap = self.core.canvas.cached()  # no network here: the last copy, if any
+        due = due_soon_text(snap, datetime.now(TZ)) if snap else ""
+        return Welcome(load_small_logo(), about, recent, due)
 
     def on_mount(self) -> None:
         self.query_one(CommandMenu).display = False
         self.prompt.focus()
+        self._check_canvas()
+
+    @work(exclusive=True, group="canvas-check")
+    async def _check_canvas(self) -> None:
+        """Bring the welcome box's "Due soon" up to date, quietly.
+
+        Only once Lex has used /due (there's a cached copy). The keyring can
+        hang while it's locked (CORE started at boot, before login), hence the
+        time limit; any problem just leaves the old copy showing.
+        """
+        if self.core.canvas.cached() is None:
+            return
+        try:
+            snap = await asyncio.wait_for(self.core.canvas.refresh(), timeout=30)
+        except (CanvasError, SecretsError, TimeoutError):
+            return
+        for welcome in self.query(Welcome):
+            welcome.show_due(due_soon_text(snap, datetime.now(TZ)))
 
     def on_resize(self, event: events.Resize) -> None:
         for welcome in self.query(Welcome):
@@ -621,6 +652,40 @@ class ChatScreen(Screen[None]):
         at_end = self.history_at == len(self.sent)
         self.prompt.value = self.draft if at_end else self.sent[self.history_at]
         self.prompt.cursor_position = len(self.prompt.value)
+
+    @work(exclusive=True, group="canvas")
+    async def action_due(self) -> None:
+        """/due: what's due on Canvas. The first time, connect Canvas."""
+        canvas = self.core.canvas
+        try:
+            connected = await canvas.credential() is not None
+            if not connected:
+                pasted = await self._wait_for(PasswordModal(
+                    "Connect Canvas", CANVAS_HOW,
+                    "access token, or calendar feed URL (esc to cancel)",
+                ))  # fmt: skip
+                if not pasted or not pasted.strip():
+                    return
+                kind = await canvas.connect(pasted)
+                self.notify(f"Canvas {kind} saved in GNOME Keyring.")
+        except SecretsError as e:
+            self.notify(f"Can't use Canvas: {e}.", severity="warning", markup=False)
+            return
+        block = DueBlock()
+        await self.query(Welcome).remove()
+        await self.messages.mount(block)
+        self.messages.scroll_end(animate=False)
+        try:
+            snap = await canvas.refresh(force=not connected)
+        except (CanvasError, SecretsError) as e:
+            hint = ""
+            if isinstance(e, CanvasError) and e.bad_credential:
+                await canvas.disconnect()  # so the next /due asks again
+                hint = "CORE forgot it: type /due to connect again."
+            block.failed(str(e), hint)
+            return
+        block.show(snap, datetime.now(TZ))
+        self.messages.scroll_end(animate=False)
 
     def action_suggest(self, index: int) -> None:
         """A tip on the welcome box was clicked: put it in the box (not sent)."""

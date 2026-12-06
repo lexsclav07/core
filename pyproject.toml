@@ -8,6 +8,7 @@ dependencies = [
     "dbus-fast>=5.2.0",
     "faster-whisper>=1.2.1",
     "httpx>=0.28",
+    "keyring>=25",
     "mediapipe>=1.0.1",
     "pillow>=12.3.0",
     "textual>=3.0",

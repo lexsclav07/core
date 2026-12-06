@@ -46,6 +46,19 @@ mode = "dark"
 # reopen them. Only on this PC; set to false to keep nothing.
 save = true
 
+[notifications]
+# Keep desktop notifications (Discord mentions and DMs, mail, …) so you can ask
+# "what did I miss on Discord?" after dismissing them. Only on this PC, in
+# ~/.local/share/core/notifications.db. false = CORE doesn't listen at all.
+save = true
+keep_days = 7
+
+[canvas]
+# Your uni's Canvas address: check it against the browser's address bar when
+# you're logged in. Type /due in CORE to connect (the access token goes in
+# GNOME Keyring, not here).
+url = "https://canvas.newcastle.edu.au"
+
 # Gesture mode: hand signs in front of the webcam run your macros. Ctrl+G turns
 # it on and off (only you can, not the model). The webcam light stays on while
 # it's on. Edit this, then press Ctrl+G again: no restart needed.
@@ -118,6 +131,17 @@ class HistoryConfig:
     save: bool = True
 
 
+@dataclass(frozen=True)
+class NotificationsConfig:
+    save: bool = True
+    keep_days: float = 7
+
+
+@dataclass(frozen=True)
+class CanvasConfig:
+    url: str = "https://canvas.newcastle.edu.au"
+
+
 def _default_macros() -> dict[str, object]:
     return {"peace": "{terminal} --new-window"}
 
@@ -142,6 +166,8 @@ class Config:
     ui: UIConfig = field(default_factory=UIConfig)
     gestures: GestureConfig = field(default_factory=GestureConfig)
     history: HistoryConfig = field(default_factory=HistoryConfig)
+    canvas: CanvasConfig = field(default_factory=CanvasConfig)
+    notifications: NotificationsConfig = field(default_factory=NotificationsConfig)
 
 
 def config_path() -> Path:
@@ -170,6 +196,8 @@ def load_config(path: Path | None = None) -> Config:
         ui=_section(UIConfig, data.get("ui", {})),
         gestures=_section(GestureConfig, data.get("gestures", {})),
         history=_section(HistoryConfig, data.get("history", {})),
+        canvas=_section(CanvasConfig, data.get("canvas", {})),
+        notifications=_section(NotificationsConfig, data.get("notifications", {})),
     )
 
 

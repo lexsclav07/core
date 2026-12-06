@@ -27,6 +27,8 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from core.tools.desktop_env import with_desktop
+
 SUDO_MARKER = "[[CORE-SUDO-PASSWORD]]"
 KILL_GRACE_S = 2.0
 MAX_KEPT = 1_000_000  # characters of raw output kept in memory
@@ -69,7 +71,7 @@ async def run_in_pty(
     master, slave = pty.openpty()
     _set_size(slave, rows=50, cols=160)
     env = {
-        **os.environ,
+        **(await with_desktop(os.environ)),  # so apps it opens find the screen
         "TERM": "dumb",  # fewer escape codes to clean up
         "NO_COLOR": "1",
         "PAGER": "cat",  # pagers would sit waiting for a keypress

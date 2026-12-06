@@ -25,6 +25,8 @@ from core.config import Config, load_config, resolve_accent, resolve_dark, save_
 from core.history import ChatStore
 from core.logo import load_logo
 from core.status import session_kind
+from core.tools.canvas import Canvas, canvas_tools
+from core.tools.notify import Listener, NoteStore, notification_tools
 from core.tools.senses import look_at_screen, look_at_webcam
 from core.tools.shell import run_command
 
@@ -104,12 +106,20 @@ class CoreApp(App[None]):
         self.active_senses: set[str] = set()  # shown in red in the status bar
         self.store = ChatStore()  # saved chats, for /resume
         self.client = OllamaClient(config.ollama.url)
+        self.canvas = Canvas(config.canvas.url)  # /due, the welcome box and the model share it
+        self.notes = Listener(NoteStore(keep_days=config.notifications.keep_days))
         self.conversation = Conversation(
             self.client,
             config.model.main,
             num_ctx=config.model.num_ctx,
             think=config.model.think,
-            tools=[run_command, look_at_screen, look_at_webcam],
+            tools=[
+                run_command,
+                look_at_screen,
+                look_at_webcam,
+                *canvas_tools(self.canvas),
+                *notification_tools(self.notes),
+            ],  # fmt: skip
             cwd=str(Path.home()),
             session=session_kind(),
             vision_model=config.model.vision,
@@ -121,6 +131,11 @@ class CoreApp(App[None]):
         self.conversation.ui = self.chat
         self.push_screen(self.chat)
         self.push_screen(SplashScreen())
+        if self.config.notifications.save:
+            # Runs as long as CORE does; if it can't start, the model is told why.
+            self.run_worker(self.notes.run(), group="notifications", exit_on_error=False)
+        else:
+            self.notes.problem = "[notifications] save = false in config.toml"
 
     def apply_theme(self) -> None:
         """Colours from [ui] accent and mode: black and light green unless changed."""

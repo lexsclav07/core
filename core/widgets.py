@@ -156,19 +156,29 @@ class YesNoModal(ChoiceModal):
             yield Static(self.choices(), classes="ask-choices")
 
 
+SUDO_NOTE = "It goes straight to sudo. CORE doesn't save it or show it to the model."
+
+
 class PasswordModal(ModalScreen[str | None]):
-    """A masked field for sudo. The value goes straight back to the PTY."""
+    """A masked field for a secret: the sudo password (straight back to the
+    PTY) or an access token (straight into GNOME Keyring). Never the chat."""
 
     BINDINGS = [Binding("escape", "cancel", "Cancel")]
 
+    def __init__(
+        self,
+        title: str = "sudo password",
+        note: str = SUDO_NOTE,
+        placeholder: str = "password (esc to cancel)",
+    ) -> None:
+        super().__init__()
+        self.title_text, self.note, self.placeholder = title, note, placeholder
+
     def compose(self) -> ComposeResult:
         with Vertical(id="password", classes="ask") as box:
-            box.border_title = "sudo password"
-            yield Input(password=True, placeholder="password (esc to cancel)")
-            yield Static(
-                "It goes straight to sudo. CORE doesn't save it or show it to the model.",
-                classes="note",
-            )
+            box.border_title = self.title_text
+            yield Input(password=True, placeholder=self.placeholder)
+            yield Static(Text(self.note), classes="note")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

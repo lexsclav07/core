@@ -45,6 +45,7 @@ core/
   panels/           # the other views: history.py (/resume), activity.py, settings.py
   status.py         # the line under the input: hints, model, context, VRAM, senses
   welcome.py        # welcome box (empty chat) and the shortcuts screen (? or F1)
+  due.py            # /due in the chat and "Due soon" in the welcome box
   handview.py       # gesture mode: live braille drawing of the tracked hand
   theme.tcss        # the look (Textual CSS): black with a light green accent
   widgets.py        # y/n box, masked password field, command blocks (⏺ Bash(…) / ⎿ …)
@@ -59,6 +60,7 @@ core/
   tools/
     registry.py     # @tool: builds the Ollama schema from type hints + docstring
     pty_runner.py   # run commands in a PTY, stream output, handle sudo prompts
+    desktop_env.py  # WAYLAND_DISPLAY etc. from systemd, when CORE started before login
     shell.py        # run_command tool: classify → taint → approve → run → audit
     files.py        # read, search, write files
     packages.py     # dnf, flatpak, RPM Fusion helpers
@@ -70,17 +72,18 @@ core/
     macros.py       # gesture macros through risk.py: arm (y/n) → fire → audit
     gestures.py     # gesture mode (Ctrl+G): runs the worker, fires macros
     mic.py          # push-to-talk recording → faster-whisper
-    notify.py       # read GNOME notifications from D-Bus, send notifications
+    notify.py       # keep desktop notifications (D-Bus monitor) for "what did I miss?"
     mail_gmail.py   # Gmail API
     mail_outlook.py # Microsoft Graph
-    discord.py      # summarise Discord mentions + DMs from desktop notifications
-    canvas.py       # Canvas LMS REST API
+    # (Discord: its notifications are the mentions + DMs, read via notify.py)
+    canvas.py       # Canvas LMS: REST API or calendar feed, SQLite cache, model tools
+    ics.py          # reads .ics files (Canvas's calendar feed)
     calendar.py     # .ics generation + Google Calendar API
   logo/             # logo.txt / small.txt (made from docs/logo.png by from_image.py), frames
   config.py
   secrets.py
-systemd/            # user units
-autostart/          # GNOME .desktop file
+systemd/            # core.service (user unit), start-core (tmux), install.sh
+autostart/          # GNOME .desktop file (filled in by systemd/install.sh)
 tests/
 ```
 
