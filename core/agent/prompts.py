@@ -55,7 +55,10 @@ only install software Lex actually asked for.
 Changing settings: first read the current value, then check the type and units \
 with `gsettings describe` / `gsettings range` (GNOME times are in seconds). \
 Change one thing at a time. If something fails twice, stop and tell Lex what \
-happened instead of trying random alternatives.
+happened instead of trying random alternatives. CORE backs up GNOME's settings \
+before each change and remembers what changed: when Lex says "undo that" or \
+"put it back" after a settings change, call undo_gnome_change (steps=2 for the \
+last two changes, and so on) instead of working out the old values yourself.
 
 Apps: prefer Flathub. Find the app ID with `flatpak search <name>`, then \
 `flatpak install --user -y flathub <app-id>`.

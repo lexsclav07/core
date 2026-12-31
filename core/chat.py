@@ -29,6 +29,7 @@ import asyncio
 import sqlite3
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from textual import events, work
@@ -60,6 +61,8 @@ from core.tools import gestures
 from core.tools.canvas import TZ, CanvasError
 from core.tools.mic import MicError, Recorder, transcribe
 from core.tools.pty_runner import RunningCommand
+from core.tools.registry import ToolContext
+from core.tools.rice import undo_gnome_change
 from core.tools.senses import notify_desktop
 from core.welcome import SUGGESTIONS, HelpScreen, Welcome
 from core.widgets import ApprovalModal, CommandBlock, PasswordModal
@@ -687,6 +690,24 @@ class ChatScreen(Screen[None]):
         block.show(snap, datetime.now(TZ))
         self.messages.scroll_end(animate=False)
 
+    @work(exclusive=True, group="undo")
+    async def action_undo(self) -> None:
+        """/undo: put back the GNOME settings CORE last changed (rule 8).
+
+        Lex asked, so this skips the model, but not run_command: the same y/n
+        box, backup first and audit log as when the model undoes something.
+        """
+        if self.running is not None or self.replying:
+            self.notify("CORE is still working on the last message. Esc stops it first.")
+            return
+        shown = self.last_block
+        ctx = ToolContext(self, str(Path.home()), session_kind())
+        result = await undo_gnome_change.call(ctx, {})
+        if self.last_block is shown:  # no command was shown: say why
+            self.notify(result.text, markup=False, timeout=8)
+        elif result.text.startswith("Exit code 0."):
+            self.notify("Settings put back. /undo again redoes them.")
+
     def action_suggest(self, index: int) -> None:
         """A tip on the welcome box was clicked: put it in the box (not sent)."""
         self.prompt.value = SUGGESTIONS[index]
@@ -832,7 +853,9 @@ class ChatScreen(Screen[None]):
         if self.reply:
             self.reply.done_thinking()
         block = self.last_block = CommandBlock(command, assessment)
+        await self.query(Welcome).remove()  # /undo can run before the first message
         await self.messages.mount(block)
+        self.messages.scroll_end(animate=False)
         return block
 
     def sense(self, name: str, active: bool) -> None:

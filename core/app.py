@@ -27,6 +27,7 @@ from core.logo import load_logo
 from core.status import session_kind
 from core.tools.canvas import Canvas, canvas_tools
 from core.tools.notify import Listener, NoteStore, notification_tools
+from core.tools.rice import undo_gnome_change
 from core.tools.senses import look_at_screen, look_at_webcam
 from core.tools.shell import run_command
 
@@ -115,6 +116,7 @@ class CoreApp(App[None]):
             think=config.model.think,
             tools=[
                 run_command,
+                undo_gnome_change,
                 look_at_screen,
                 look_at_webcam,
                 *canvas_tools(self.canvas),

@@ -64,7 +64,7 @@ core/
     shell.py        # run_command tool: classify → taint → approve → run → audit
     files.py        # read, search, write files
     packages.py     # dnf, flatpak, RPM Fusion helpers
-    rice.py         # gsettings/dconf, GNOME extensions, themes, wallpapers (with backups)
+    rice.py         # dconf backup before GNOME changes, what changed (rice.db), undo / /undo
     screen.py       # screenshots and recording through xdg-desktop-portal / PipeWire
     camera.py       # webcam snapshot (OpenCV / v4l2)
     signs.py        # 21 hand points → sign name ("peace"), debouncing
