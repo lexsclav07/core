@@ -143,6 +143,10 @@ HELP = f"""\
   [b]/due[/]         what's due this week. The first time, it asks for a Canvas
                access token (or calendar feed URL) and keeps it in GNOME Keyring.
 
+[b $primary]Undo[/]
+  [b]/undo[/]        put back the GNOME settings CORE last changed (or say "undo
+               that"). Backups: ~/.local/share/core/backups/
+
 [b $primary]Approvals[/]
   Read-only commands run straight away. Anything that changes the PC shows
   what it does and how to undo it, and waits for [b]1[/]/[b]y[/] or [b]2[/]/[b]n[/]. Some things are

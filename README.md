@@ -57,6 +57,7 @@ says so: `✻ Thinking… (12s · ↓ 340 tokens · esc to interrupt)`.
 | `/settings` (F5) | the model, thinking, light/dark and the accent colour, saved to `config.toml` with its comments kept |
 | `/model` | /settings with the model list open |
 | `/due` | what's due on Canvas in the next week (connects Canvas the first time) |
+| `/undo` | put back the GNOME settings CORE last changed (same as saying "undo that") |
 | `/talk`, `/signs` | push-to-talk, gesture mode |
 | `/help`, `/quit` | |
 
@@ -251,6 +252,29 @@ for you either.
   it starts at boot (see Startup).
 - Message text is written by other people, so CORE treats it as data: after
   reading it, any command needs your y/n.
+
+## Undo for GNOME settings
+
+Before CORE runs an approved command that can change GNOME's settings (one
+using `gsettings`, `dconf` or `gnome-extensions`), it saves all of them:
+
+```
+~/.local/share/core/backups/dconf-20261231-143005.ini   (the last 50 are kept)
+```
+
+Afterwards it notes exactly which settings changed, from what to what, in
+`~/.local/share/core/rice.db`. Say "undo that" (or type `/undo`) and CORE
+puts back only those settings, after showing you each one and getting a y/n,
+so anything else you changed since is left alone. "Undo the last two
+changes" goes back further. An undo is backed up and noted too, so undoing
+it again redoes the change.
+
+To roll everything back to a backup by hand (this also undoes anything else
+changed since then):
+
+```sh
+dconf load / < ~/.local/share/core/backups/dconf-20261231-143005.ini
+```
 
 ## Safety
 

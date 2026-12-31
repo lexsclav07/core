@@ -118,7 +118,10 @@ def save_backup(text: str, now: datetime) -> Path:
         path = folder / f"dconf-{now:%Y%m%d-%H%M%S}-{n}.ini"
         n += 1
     path.write_text(text)
-    for old in sorted(folder.glob("dconf-*.ini"), key=lambda p: p.stat().st_mtime)[:-KEEP_BACKUPS]:
+    # Oldest first. The new one is never pruned, even if the clock went back.
+    others = [p for p in folder.glob("dconf-*.ini") if p != path]
+    others.sort(key=lambda p: p.stat().st_mtime_ns)
+    for old in others[: max(0, len(others) - (KEEP_BACKUPS - 1))]:
         old.unlink(missing_ok=True)
     return path
 
@@ -256,8 +259,8 @@ async def undo_gnome_change(ctx: ToolContext, steps: int = 1) -> ToolResult:
         oldest = records[-1].backup
         return ToolResult(
             f"That's {len(plan.lines)} settings, too many to undo one by one. The full "
-            f"backup from before is {oldest}; restoring it (`dconf load / < {oldest}`) also "
-            "undoes anything else changed since, so ask Lex first."
+            f"backup from before is {oldest}. Loading it (`dconf load / < {oldest}`) "
+            "would also undo everything else changed since, so that's Lex's call."
         )
     what = "; ".join(r.command for r in records)
     result = await run_command.call(ctx, {

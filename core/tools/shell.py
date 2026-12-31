@@ -3,7 +3,7 @@
 Every call goes through the same gate, in code, not just in the prompt:
 
     classify (risk.py) → taint check → refuse / sanity-check (preflight.py) /
-    ask Lex / run → audit log
+    ask Lex / back up GNOME settings (rice.py) / run → audit log
 
 The model has to explain each command and say how to undo it. The
 confirmation dialog shows that explanation next to the *raw* command, so a
@@ -16,7 +16,7 @@ import asyncio
 
 from core.agent import audit
 from core.agent.risk import Assessment, Tier, classify, default_context
-from core.tools import preflight
+from core.tools import preflight, rice
 from core.tools.pty_runner import run_in_pty, summarise
 from core.tools.registry import ToolContext, ToolResult, tool
 
@@ -98,6 +98,11 @@ async def run_command(
                 "you didn't run it, and offer an alternative only if there's a good one."
             )
         approval = "lex"
+        # Rule 8: an approved command that might change GNOME settings gets a
+        # dconf backup first (safe-tier ones, like gsettings get, only read).
+        before = await rice.backup_before(command)
+    else:
+        before = None
 
     try:
         result = await run_in_pty(
@@ -115,6 +120,9 @@ async def run_command(
     note = "timed out" if result.timed_out else "killed by Lex" if result.killed else ""
     view.finish(note or f"exit {result.exit_code}", result)
     log(approval, exit_code=result.exit_code, duration_s=result.duration_s, note=note)
+    if before is not None:
+        # Even after a failure or a timeout: part of it may have run.
+        await rice.record_after(before)
 
     status = (
         f"Timed out after {timeout}s and was stopped."
